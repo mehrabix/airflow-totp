@@ -1,0 +1,46 @@
+{% extends "appbuilder/base.html" %}
+
+{% block content %}
+<div class="container">
+    <div id="loginbox" style="margin-top:50px;" class="mainbox col-md-6 col-md-offset-3 col-sm-8 col-sm-offset-2">
+        <div class="panel panel-primary">
+            <div class="panel-heading">
+                <div class="panel-title">{{ title }}</div>
+            </div>
+            <div style="padding-top:30px" class="panel-body">
+                {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+                {% endif %}
+                <p>Hi <strong>{{ username }}</strong>, two-factor authentication is required to finish signing in.</p>
+                <ol>
+                    <li>Install <strong>Google Authenticator</strong> (or another TOTP authenticator app).</li>
+                    <li>Scan this QR code with the app:</li>
+                </ol>
+                <div class="text-center" style="margin: 20px 0;">
+                    <div style="display:inline-block; padding: 10px; background: #fff; border: 1px solid #ddd;">
+                        {{ qr_svg | safe }}
+                    </div>
+                </div>
+                <p class="text-center">Can't scan? Enter this key manually:</p>
+                <p class="text-center"><code style="font-size: 16px; letter-spacing: 2px;">{{ secret }}</code></p>
+                <hr>
+                <form class="form" action="{{ url_for('TotpAuthDBView.totp') }}" method="post" name="totp">
+                    {{ form.hidden_tag() }}
+                    <div class="control-group{% if form.errors.code is defined %} error{% endif %}">
+                        <label class="control-label" for="code">Enter the 6-digit code from the app:</label>
+                        <div class="input-group">
+                            <span class="input-group-addon"><i class="fa fa-lock"></i></span>
+                            {{ form.code(class="form-control", id="code", inputmode="numeric", autocomplete="one-time-code", maxlength="6", autofocus=true, required=true) }}
+                        </div>
+                        {% for err in form.errors.get('code', []) %}
+                        <span class="help-inline">[{{ err }}]</span><br>
+                        {% endfor %}
+                    </div>
+                    <br>
+                    <input class="btn btn-primary btn-block" type="submit" value="Enable two-factor authentication">
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

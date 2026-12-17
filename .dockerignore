@@ -1,0 +1,9 @@
+.env
+.git
+logs
+dags
+plugins
+tests
+config/airflow.cfg
+**/__pycache__
+**/*.pyc

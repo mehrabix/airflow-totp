@@ -1,0 +1,15 @@
+# Local secrets and machine-specific configuration
+.env
+.env.*
+!.env.example
+
+# Runtime data and generated config
+logs/
+config/airflow.cfg
+
+# Python caches and environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
