@@ -1,6 +1,6 @@
 # Apache Airflow (local Docker Compose) with Google Authenticator TOTP
 
-Local development setup based on the official Apache Airflow quick-start (Airflow 3.4.1 with CeleryExecutor, PostgreSQL 16, and Redis 7.2), extended with mandatory Google Authenticator (TOTP) two-factor authentication on every login/token path.
+Local development setup based on the official Apache Airflow quick-start (Airflow 3.4.1 with CeleryExecutor, PostgreSQL 16, and Redis 7.2), extended with mandatory Google Authenticator (TOTP) two-factor authentication on every login/token path and the [DagSmith](https://dagsmith.com/) visual DAG editor plugin (`airflow-dagsmith`).
 
 ## Fresh setup
 
@@ -75,6 +75,25 @@ curl -s -X POST http://localhost:8080/auth/token \
 
 The same applies to `/auth/token/cli` and the legacy `/auth/api/v1/security/login` endpoint. A request without a valid `totp_code` (or for a user who has not completed enrollment in the UI) is rejected with HTTP 401. A token cannot be obtained with a password alone.
 
+## DagSmith visual DAG editor
+
+[DagSmith](https://dagsmith.com/) is installed in the custom image as the pinned PyPI package `airflow-dagsmith==0.2.0` (`pip install airflow-dagsmith`). It registers itself through the `airflow.plugins` entry point — nothing is copied into `plugins/`.
+
+After the stack is up and you have completed TOTP login:
+
+- Open **DagSmith** in the Airflow navigation, or browse directly to [http://localhost:8080/dagsmith](http://localhost:8080/dagsmith).
+- Edit DAGs visually or in the code editor, save versioned drafts to the metadata database, and deploy validated `.py` files into `dags/`.
+- DagSmith creates/migrates its own `dagsmith_*` tables in the Airflow metadata database automatically on api-server startup.
+- Deploy is enabled in `docker-compose.yaml` with `AIRFLOW__DAGSMITH__DEPLOY_ENABLED=True`, and the api-server has write access to the mounted `dags/` volume. The existing TOTP-enforcing auth manager/security manager gates all DagSmith routes through Airflow's Auth Manager, so the same TOTP login protects DagSmith.
+
+Optional hardening via `.env` (comma-separated Airflow usernames; blank means no extra restriction beyond Airflow RBAC):
+
+- `AIRFLOW__DAGSMITH__EDITORS` — users allowed to create/edit drafts.
+- `AIRFLOW__DAGSMITH__DEPLOYERS` — users allowed to write `.py` files on Deploy.
+- `AIRFLOW__DAGSMITH__ADMINS` — users allowed to manage DagSmith teams/settings.
+
+Because deploying from DagSmith writes Python into the DAG bundle, enable it only with trusted admin access. See the [DagSmith security docs](https://dagsmith.com/docs/security).
+
 ## TOTP implementation
 
 - All login paths are enforced: `/auth/login/` (web UI), `/auth/token`, `/auth/token/cli`, and legacy `/auth/api/v1/security/login`.
@@ -83,7 +102,7 @@ The same applies to `/auth/token/cli` and the legacy `/auth/api/v1/security/logi
 - Codes are accepted within a ±1 time-step (30s) window and the matched time step is consumed atomically to prevent replay.
 - Pending web logins expire after 5 minutes and allow at most 5 failed code attempts.
 - Login views never call `login_user` until TOTP verification succeeds.
-- This is implemented as a custom auth manager/security manager baked into a custom image (`airflow-totp:3.4.1`), built from `Dockerfile` with pinned `pyotp==2.12.5` and `segno==1.6.6`.
+- This is implemented as a custom auth manager/security manager baked into a custom image (`airflow-totp:3.4.1`), built from `Dockerfile` with pinned `pyotp==2.12.5`, `segno==1.6.6`, and `airflow-dagsmith==0.2.0`.
 - `docker-compose.yaml` requires `FERNET_KEY`, `AIRFLOW__API_AUTH__JWT_SECRET`, and `_AIRFLOW_WWW_USER_PASSWORD` from `.env`; there are no fallback default secrets.
 
 ## Tests / security tests
@@ -110,7 +129,7 @@ The suite uses `unittest` inside the Airflow image. Store tests create and drop 
 - `tests/test_auth_manager.py` — API token auth manager requires valid credentials + TOTP for DB and LDAP, rejects malformed/missing codes, never bypasses TOTP via `super()`.
 - `tests/test_legacy_api.py` — legacy `/api/v1/security/login` rejects non-JSON/invalid payloads, requires TOTP for DB and LDAP, strips `totp_code` before schema validation, issues refresh tokens only when requested.
 - `tests/test_web_views.py` — password-only login never authenticates, pending login TTL and attempt limit, setup vs verify templates, wrong/valid codes, replay, `next` URL handling, inactive/missing user handling.
-- `tests/test_security_config.py` — Compose enforces the custom auth manager on all Airflow services, no insecure secret defaults, Dockerfile pins dependencies, ignore files protect `.env`/logs/generated config, `.env.example` has no secrets, live secrets are not leaked into repo files, scripts are executable/syntax-valid.
+- `tests/test_security_config.py` — Compose enforces the custom auth manager on all Airflow services, no insecure secret defaults, Dockerfile pins dependencies (including `airflow-dagsmith==0.2.0`), DagSmith integration is configured in Compose/.env.example, ignore files protect `.env`/logs/generated config, `.env.example` has no secrets, live secrets are not leaked into repo files, scripts are executable/syntax-valid.
 
 ## Common commands
 
@@ -148,7 +167,7 @@ Keep `.env`'s `FERNET_KEY` stable: if it changes, stored secrets can no longer b
 - `config/` — Airflow configuration (`webserver_config.py` is tracked; generated `airflow.cfg` is ignored)
 - `totp_auth/` — custom TOTP auth manager, security manager, login views, legacy API, encrypted store, and templates
 - `tests/` — unit/security test suite
-- `Dockerfile` — extends `apache/airflow:3.4.1` with `pyotp`, `segno`, and `totp_auth`
+- `Dockerfile` — extends `apache/airflow:3.4.1` with pinned `pyotp`, `segno`, `airflow-dagsmith`, and copies `totp_auth`
 - `docker-compose.yaml` — Airflow, PostgreSQL, and Redis services with custom auth manager configured
 - `setup.sh` — first-run secret generation, build, and startup
 - `run-tests.sh` — runs the test suite in the Airflow container

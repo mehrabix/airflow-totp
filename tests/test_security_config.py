@@ -141,7 +141,29 @@ class SecurityConfigTests(unittest.TestCase):
             ),
             run_lines,
         )
+        self.assertTrue(
+            any("airflow-dagsmith==0.2.0" in line for line in run_lines),
+            run_lines,
+        )
         self.assertNotIn(".env", self.dockerfile_text)
+
+    def test_dagsmith_integration_is_configured(self):
+        for service_name in AIRFLOW_SERVICES:
+            with self.subTest(service=service_name):
+                env = self.services[service_name]["environment"]
+                self.assertEqual(
+                    env.get("AIRFLOW__DAGSMITH__DEPLOY_ENABLED"),
+                    "${AIRFLOW__DAGSMITH__DEPLOY_ENABLED:-True}",
+                )
+                for key in (
+                    "AIRFLOW__DAGSMITH__EDITORS",
+                    "AIRFLOW__DAGSMITH__DEPLOYERS",
+                    "AIRFLOW__DAGSMITH__ADMINS",
+                ):
+                    self.assertIn(key, env)
+        env_example = parse_env_file(ROOT / ".env.example")
+        self.assertEqual(env_example.get("AIRFLOW__DAGSMITH__DEPLOY_ENABLED"), "True")
+        self.assertIn("AIRFLOW__DAGSMITH__DEPLOYERS", env_example)
 
     def test_ignore_files_exclude_secrets_and_generated_state(self):
         gitignore_lines = {
