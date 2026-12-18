@@ -7,7 +7,7 @@ Local development setup based on the official Apache Airflow quick-start (Airflo
 Requirements: Docker Engine with Docker Compose v2 (`docker compose version`), plus `python3` or `openssl` for secret generation.
 
 ```bash
-git clone <your-private-repo-url> airflow
+git clone https://github.com/mehrabix/airflow-totp.git airflow
 cd airflow
 ./setup.sh
 ```
@@ -81,7 +81,7 @@ The same applies to `/auth/token/cli` and the legacy `/auth/api/v1/security/logi
 
 After the stack is up and you have completed TOTP login:
 
-- Open **DagSmith** in the Airflow navigation, or browse directly to [http://localhost:8080/dagsmith](http://localhost:8080/dagsmith).
+- Open **DagSmith** in the Airflow navigation, or browse directly to [http://localhost:8080/plugin/dagsmith](http://localhost:8080/plugin/dagsmith).
 - Edit DAGs visually or in the code editor, save versioned drafts to the metadata database, and deploy validated `.py` files into `dags/`.
 - DagSmith creates/migrates its own `dagsmith_*` tables in the Airflow metadata database automatically on api-server startup.
 - Deploy is enabled in `docker-compose.yaml` with `AIRFLOW__DAGSMITH__DEPLOY_ENABLED=True`, and the api-server has write access to the mounted `dags/` volume. The existing TOTP-enforcing auth manager/security manager gates all DagSmith routes through Airflow's Auth Manager, so the same TOTP login protects DagSmith.
@@ -180,3 +180,11 @@ Keep `.env`'s `FERNET_KEY` stable: if it changes, stored secrets can no longer b
 - `docker-compose.yaml` was adjusted to give health checks a 30s timeout, 10 retries, and a 60s start period because the CLI-based checks take longer than 10s on some machines.
 - The Compose file builds the custom image, sets `AIRFLOW__CORE__AUTH_MANAGER` to `totp_auth.auth_manager.TotpFabAuthManager`, and points `AIRFLOW__FAB__CONFIG_FILE` at `/opt/airflow/config/webserver_config.py`.
 - Example DAGs are loaded (`AIRFLOW__CORE__LOAD_EXAMPLES=true`) and paused by default. Paused DAGs do not process queued runs until unpaused.
+
+## Related repositories
+
+- [`airflow-totp-k8s`](https://github.com/mehrabix/airflow-totp-k8s) — Kubernetes Airflow deployment with official Helm chart, TOTP, DagSmith, and git-synced Horizon DAGs.
+- [`airflow-horizon`](https://github.com/mehrabix/airflow-horizon) — 141 VMware Horizon Airflow/DagSmith workflow DAGs with generated parameter forms.
+- [`argo-workflows-client-auth`](https://github.com/mehrabix/argo-workflows-client-auth) — Argo Workflows deployment with ServiceAccount client access-token authentication.
+- [`argo-workflows-keycloak-totp`](https://github.com/mehrabix/argo-workflows-keycloak-totp) — Argo Workflows with Keycloak OIDC SSO and mandatory Google Authenticator TOTP; syncs the Argo Horizon templates from Git.
+- [`argo-horizon-workflows`](https://github.com/mehrabix/argo-horizon-workflows) — 141 VMware Horizon Argo `WorkflowTemplate`s with generated parameter forms.
